@@ -1,0 +1,527 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  PROVIDER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum BookingType {
+  INSTANT
+  SCHEDULED
+}
+
+enum PricingType {
+  FIXED
+  QUOTATION
+}
+
+enum PaymentMethod {
+  CASH
+  ONLINE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUND_PENDING
+  REFUNDED
+  DISPUTED
+}
+
+enum BookingStatus {
+  REQUESTED
+  MATCHING
+  SCHEDULED
+  QUOTATION_OPEN
+  QUOTES_RECEIVED
+  QUOTE_ACCEPTED
+  ACCEPTED
+  PROVIDER_EN_ROUTE
+  ARRIVED
+  IN_PROGRESS
+  REVISION_PENDING
+  COMPLETED
+  PAYMENT_CONFIRMED
+  CLOSED
+  CANCELLED
+  EXPIRED
+  NO_PROVIDER_FOUND
+  REJECTED
+  DISPUTED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum QuotationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  CLOSED
+}
+
+enum LedgerEntryType {
+  CASH_COMMISSION_DEBIT
+  ONLINE_EARNING_CREDIT
+  PAYOUT_DEBIT
+  ADJUSTMENT
+}
+
+model User {
+  id              String     @id @default(uuid())
+  name            String?
+  phone           String     @unique
+  email           String?    @unique
+  role            UserRole   @default(CUSTOMER)
+  profileImageKey String?
+  status          UserStatus @default(ACTIVE)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  refreshTokens   RefreshToken[]
+  providerProfile Provider?
+  addresses       Address[]
+  customerBookings Booking[]       @relation("CustomerBookings")
+  reviewsGiven    Review[]         @relation("CustomerReviews")
+  notifications   Notification[]
+  supportTickets  SupportTicket[]  @relation("ReporterTickets")
+  auditLogs       AuditLog[]       @relation("ActorAuditLogs")
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model ServiceZone {
+  id              String   @id @default(uuid())
+  name            String
+  city            String   @unique
+  state           String   @default("Chhattisgarh")
+  isActive        Boolean  @default(false)
+  centerLat       Float
+  centerLng       Float
+  defaultRadiusKm Float    @default(12)
+  polygonGeoJson  Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  providers Provider[]
+  bookings  Booking[]
+
+  @@map("service_zones")
+}
+
+model Category {
+  id                String   @id @default(uuid())
+  name              String   @unique
+  slug              String   @unique
+  icon              String?
+  commissionPercent Float    @default(15)
+  isActive          Boolean  @default(true)
+  sortOrder         Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  services           Service[]
+  providerCategories ProviderCategory[]
+  bookings           Booking[]
+
+  @@map("categories")
+}
+
+model Service {
+  id                 String      @id @default(uuid())
+  categoryId         String
+  name               String
+  description        String?
+  pricingType        PricingType @default(FIXED)
+  basePricePaise     Int         @default(0)
+  inspectionFeePaise Int         @default(9900)
+  estimatedMinutes   Int         @default(60)
+  isActive           Boolean     @default(true)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  category Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([categoryId])
+  @@map("services")
+}
+
+model Provider {
+  id                     String             @id @default(uuid())
+  userId                 String             @unique
+  activeCityId           String
+  skills                 String[]
+  experienceYears        Int                @default(0)
+  verificationStatus     VerificationStatus @default(PENDING)
+  rejectionReason        String?
+  maxRadiusKm            Float              @default(10)
+  latitude               Float?
+  longitude              Float?
+  locationUpdatedAt      DateTime?
+  isOnline               Boolean            @default(false)
+  currentBookingId       String?
+  rating                 Float              @default(5.0)
+  totalRatings           Int                @default(0)
+  completedJobs          Int                @default(0)
+  ledgerBalancePaise     Int                @default(0)
+  pushTokens             String[]
+  payoutAccountReference String?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeCity         ServiceZone            @relation(fields: [activeCityId], references: [id])
+  categories         ProviderCategory[]
+  documents          ProviderDocument[]
+  availability       ProviderAvailability[]
+  bookings           Booking[]              @relation("ProviderBookings")
+  offers             BookingOffer[]
+  quotations         Quotation[]
+  commissionLedgers  CommissionLedger[]
+  payouts            Payout[]
+  reviewsReceived    Review[]
+
+  @@index([activeCityId, isOnline, verificationStatus])
+  @@index([latitude, longitude])
+  @@map("providers")
+}
+
+model ProviderCategory {
+  providerId String
+  categoryId String
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([providerId, categoryId])
+  @@map("provider_categories")
+}
+
+model ProviderDocument {
+  id          String             @id @default(uuid())
+  providerId  String
+  docType     String
+  r2ObjectKey String
+  status      VerificationStatus @default(PENDING)
+  notes       String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId])
+  @@map("provider_documents")
+}
+
+model ProviderAvailability {
+  id         String  @id @default(uuid())
+  providerId String
+  dayOfWeek  Int // 0 (Sunday) - 6 (Saturday)
+  startTime  String // "09:00"
+  endTime    String // "20:00"
+  isActive   Boolean @default(true)
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, dayOfWeek])
+  @@map("provider_availability")
+}
+
+model Address {
+  id        String   @id @default(uuid())
+  userId    String
+  label     String   @default("Home")
+  fullText  String
+  landmark  String?
+  latitude  Float
+  longitude Float
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model Booking {
+  id                      String        @id @default(uuid())
+  customerId              String
+  providerId              String?
+  cityId                  String
+  categoryId              String
+  serviceId               String
+  bookingType             BookingType
+  pricingType             PricingType
+  scheduledAt             DateTime?
+  estimatedMinutes        Int           @default(60)
+  customerAddress         String
+  latitude                Float
+  longitude               Float
+  description             String?
+  photoKeys               String[]
+  startOtp                String
+  quotedAmountPaise       Int?
+  extraWorkAmountPaise    Int?
+  extraWorkDescription    String?
+  finalAmountPaise        Int?
+  platformCommissionPaise Int?
+  cancellationFeePaise    Int           @default(0)
+  cancelledBy             UserRole?
+  cancellationReason      String?
+  paymentMethod           PaymentMethod @default(CASH)
+  paymentStatus           PaymentStatus @default(PENDING)
+  bookingStatus           BookingStatus @default(REQUESTED)
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  completedAt             DateTime?
+
+  customer          User               @relation("CustomerBookings", fields: [customerId], references: [id])
+  provider          Provider?          @relation("ProviderBookings", fields: [providerId], references: [id])
+  city              ServiceZone        @relation(fields: [cityId], references: [id])
+  category          Category           @relation(fields: [categoryId], references: [id])
+  service           Service            @relation(fields: [serviceId], references: [id])
+  offers            BookingOffer[]
+  quotations        Quotation[]
+  events            BookingEvent[]
+  payments          Payment[]
+  commissionLedgers CommissionLedger[]
+  review            Review?
+  tickets           SupportTicket[]
+
+  @@index([customerId, bookingStatus])
+  @@index([providerId, bookingStatus, scheduledAt])
+  @@index([cityId, bookingStatus])
+  @@map("bookings")
+}
+
+model BookingOffer {
+  id          String      @id @default(uuid())
+  bookingId   String
+  providerId  String
+  batchNumber Int         @default(1)
+  status      OfferStatus @default(PENDING)
+  expiresAt   DateTime
+  respondedAt DateTime?
+  createdAt   DateTime    @default(now())
+
+  booking  Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, providerId])
+  @@index([providerId, status, expiresAt])
+  @@map("booking_offers")
+}
+
+model Quotation {
+  id               String          @id @default(uuid())
+  bookingId        String
+  providerId       String
+  labourPaise      Int
+  materialPaise    Int             @default(0)
+  totalPaise       Int
+  estimatedMinutes Int
+  exclusions       String?
+  status           QuotationStatus @default(PENDING)
+  expiresAt        DateTime
+  createdAt        DateTime        @default(now())
+
+  booking  Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, status])
+  @@map("quotations")
+}
+
+model BookingEvent {
+  id         String         @id @default(uuid())
+  bookingId  String
+  fromStatus BookingStatus?
+  toStatus   BookingStatus
+  actorId    String?
+  actorRole  UserRole?
+  metadata   Json?
+  createdAt  DateTime       @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, createdAt])
+  @@map("booking_events")
+}
+
+model Payment {
+  id                String        @id @default(uuid())
+  bookingId         String
+  method            PaymentMethod
+  amountPaise       Int
+  status            PaymentStatus @default(PENDING)
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?       @unique
+  razorpaySignature String?
+  webhookEventId    String?       @unique
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@map("payments")
+}
+
+model CommissionLedger {
+  id          String          @id @default(uuid())
+  providerId  String
+  bookingId   String?
+  entryType   LedgerEntryType
+  amountPaise Int // Positive = platform owes provider; Negative = provider owes platform
+  description String
+  createdAt   DateTime        @default(now())
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  booking  Booking? @relation(fields: [bookingId], references: [id])
+
+  @@index([providerId, createdAt])
+  @@map("commission_ledgers")
+}
+
+model Payout {
+  id          String   @id @default(uuid())
+  providerId  String
+  amountPaise Int
+  status      String   @default("PENDING") // PENDING | PROCESSED | FAILED
+  reference   String?
+  processedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  provider Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, status])
+  @@map("payouts")
+}
+
+model Review {
+  id         String   @id @default(uuid())
+  bookingId  String   @unique
+  customerId String
+  providerId String
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  booking  Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  customer User     @relation("CustomerReviews", fields: [customerId], references: [id])
+  provider Provider @relation(fields: [providerId], references: [id])
+
+  @@index([providerId])
+  @@map("reviews")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  body      String
+  data      Json?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model SupportTicket {
+  id         String       @id @default(uuid())
+  bookingId  String?
+  reporterId String
+  subject    String
+  message    String
+  status     TicketStatus @default(OPEN)
+  resolution String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  booking  Booking? @relation(fields: [bookingId], references: [id])
+  reporter User     @relation("ReporterTickets", fields: [reporterId], references: [id])
+
+  @@index([status])
+  @@map("support_tickets")
+}
+
+model Coupon {
+  id               String   @id @default(uuid())
+  code             String   @unique
+  discountPercent  Float?
+  flatPaise        Int?
+  maxDiscountPaise Int?
+  minOrderPaise    Int      @default(0)
+  isActive         Boolean  @default(true)
+  expiresAt        DateTime?
+  createdAt        DateTime @default(now())
+
+  @@map("coupons")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  actor User @relation("ActorAuditLogs", fields: [actorId], references: [id])
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}

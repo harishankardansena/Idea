@@ -1,0 +1,19 @@
+{
+  "name": "chhattisgarh-home-services",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hyperlocal on-demand home services marketplace for Chhattisgarh (Bilaspur pilot)",
+  "workspaces": [
+    "packages/shared",
+    "backend",
+    "admin"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace=backend run dev",
+    "dev:admin": "npm --workspace=admin run dev",
+    "build:shared": "npm --workspace=packages/shared run build",
+    "build:backend": "npm --workspace=backend run build",
+    "build:admin": "npm --workspace=admin run build",
+    "test:backend": "npm --workspace=backend test"
+  }
+}

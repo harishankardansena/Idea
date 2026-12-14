@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "CG Seva Partner",
+    "slug": "cg-seva-provider",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "cgseva-provider",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "in.cgseva.provider",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Used to match you with nearby service jobs and share live arrival progress with customers.",
+        "NSCameraUsageDescription": "Used to capture KYC identity documents and service completion photos.",
+        "NSPhotoLibraryUsageDescription": "Used to select KYC documents and job completion photos."
+      }
+    },
+    "android": {
+      "package": "in.cgseva.provider",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_MEDIA_IMAGES",
+        "VIBRATE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow CG Seva Partner to access your location for nearby job matching and customer navigation."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow CG Seva Partner to select KYC documents and completion photos.",
+          "cameraPermission": "Allow CG Seva Partner to capture KYC documents and completion photos."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

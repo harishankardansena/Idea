@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "CG Seva - Home Services",
+    "slug": "cg-seva-customer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "cgseva",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "in.cgseva.customer"
+    },
+    "android": {
+      "package": "in.cgseva.customer",
+      "adaptiveIcon": {
+        "backgroundColor": "#FF6B00"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow CG Seva to detect your location in Bilaspur for faster technician matching."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow CG Seva to attach photos of your service issue for accurate quotes.",
+          "cameraPermission": "Allow CG Seva to capture photos of your service issue."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
